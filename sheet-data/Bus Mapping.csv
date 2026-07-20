@@ -1,0 +1,40 @@
+Bus,Drop Room,Building / Floor,Escort
+Bus 23,Admin,Admin Block,Escort G2
+Bus 26,Theater Rm,Admin Block,Escort G2
+Bus 30,Admin,Admin Block,Escort G2
+Bus 43,Admin,Admin Block,Escort G2
+Bus 20,J-004,JP,Escort A1
+Bus 22,J-006,JP,Escort A1
+Bus 25,J-104,JP,Escort A1
+Bus 27,J-103,JP,Escort A1
+Bus 29,J-007,JP,Escort A1
+Bus 32,J-002,JP,Escort A1
+Bus 33,J-008,JP,Escort A1
+Bus 34,J-003,JP,Escort A1
+Bus 1,M-118,MP 1st Floor,Escort A2
+Bus 2,M-116,MP 1st Floor,Escort A2
+Bus 3,M-114,MP 1st Floor,Escort A2
+Bus 5,M-112,MP 1st Floor,Escort A2
+Bus 7,MP-101,MP 1st Floor,Escort A2
+Bus 11,M-110,MP 1st Floor,Escort A2
+Bus 13,M-106,MP 1st Floor,Escort A2
+Bus 15,M-103,MP 1st Floor,Escort A2
+Bus 16,M-108,MP 1st Floor,Escort A2
+Bus 18,M-244,MP 2nd Floor,Escort A3
+Bus 19,M-242,MP 2nd Floor,Escort A3
+Bus 24,M-243,MP 2nd Floor,Escort A3
+Bus 36,M-240,MP 2nd Floor,Escort A3
+Bus 4,S-122,SP Block,Escort G1
+Bus 6,S-104,SP Block,Escort G1
+Bus 9,S-108,SP Block,Escort G1
+Bus 10,S-109,SP Block,Escort G1
+Bus 12,S-111,SP Block,Escort G1
+Bus 14,S-113,SP Block,Escort G1
+Bus 17,S-119,SP Block,Escort G1
+Bus 21,S-121,SP Block,Escort G1
+Bus 31,S-110,SP Block,Escort G1
+Bus 35,S-114,SP Block,Escort G1
+Bus 37,S-105,SP Block,Escort G1
+Bus 38,S-116,SP Block,Escort G1
+Bus 39,TBD,TBD,TBD
+Bus 28,TBD,TBD,TBD

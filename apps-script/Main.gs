@@ -1,0 +1,74 @@
+/**
+ * Entry point — custom menu + orchestration of the 4 pipeline stages.
+ * Bind this Apps Script project to a dedicated "Stayback Control" Google
+ * Sheet (any blank Sheet works); opening it will show the "Stayback" menu.
+ */
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Stayback')
+    .addItem('Generate Dispersal', 'runGenerateDispersal')
+    .addToUi();
+}
+
+/** Reads the date straight from Settings -> "Date" — no prompt. */
+function runGenerateDispersal() {
+  var ui = SpreadsheetApp.getUi();
+  var dateLabel = getSetting_(loadSettings_(), 'Date', null);
+  if (!dateLabel) {
+    ui.alert('Error', 'Add a "Date" row to the Settings tab before running this (any format works, e.g. "21st July 2026" or "21/07/2026").', ui.ButtonSet.OK);
+    return;
+  }
+
+  try {
+    var url = generateDispersal(dateLabel);
+    ui.alert('Done', 'Dispersal plan generated for ' + dateLabel + ':\n' + url, ui.ButtonSet.OK);
+  } catch (e) {
+    ui.alert('Error', e.message, ui.ButtonSet.OK);
+  }
+}
+
+/** Callable directly from the script editor too, e.g. for testing without the menu. */
+function generateDispersal(dateLabel) {
+  var settings = loadSettings_();
+  var teachersTabName = getSetting_(settings, 'Teachers Tab Name', null);
+  var assessmentRoom = getSetting_(settings, 'Assessment Room', null);
+  var dlLabel = getSetting_(settings, 'DL Lab Label', null);
+  var dlKeywordsRaw = getSetting_(settings, 'DL Lab Keywords', null);
+  var grade = getSetting_(settings, 'Grade', null); // both the display label and the Tuesday Sheet tab name
+  var tuesdaySheetId = extractSheetId_(getSetting_(settings, 'Tuesday Sheet', null));
+  var excludeKeywordsRaw = getSetting_(settings, 'Exclude Comment Keywords', ''); // optional
+
+  var missing = [];
+  if (!teachersTabName) missing.push('Teachers Tab Name');
+  if (!assessmentRoom) missing.push('Assessment Room');
+  if (!dlLabel) missing.push('DL Lab Label');
+  if (!dlKeywordsRaw) missing.push('DL Lab Keywords');
+  if (!grade) missing.push('Grade');
+  if (!tuesdaySheetId) missing.push('Tuesday Sheet');
+  if (missing.length) {
+    throw new Error('Add these rows to the Settings tab before running this: ' + missing.join(', '));
+  }
+  var dlKeywords = dlKeywordsRaw.split(';').map(function (k) { return k.trim(); }).filter(function (k) { return k; });
+  var excludeKeywords = excludeKeywordsRaw.split(';').map(function (k) { return k.trim(); }).filter(function (k) { return k; });
+  var cols = buildColumnMap_(settings);
+
+  var ctData = loadCtData_(teachersTabName);
+  var aliases = loadNameAliases_();
+  var zoneMap = loadZoneMap_();
+  var busMap = loadBusMap_();
+  var sectionDefs = loadDispersalSections_();
+
+  var rawRows = loadTuesdaySheetStudents_(dateLabel, aliases, ctData.classOrder, dlKeywords, dlLabel, tuesdaySheetId, grade, excludeKeywords, cols);
+  Logger.log('Found %s students in the "%s" section', rawRows.length, dateLabel);
+
+  var applied = applyRules_(rawRows, ctData.teacherCt, assessmentRoom, ctData.classOrder, dlKeywords, dlLabel);
+  var finalRows = deriveLogistics_(applied.assignedRows, zoneMap, busMap, ctData.classOrder, dlLabel);
+
+  var tbdCount = finalRows.filter(function (r) { return r.transport === 'TBD'; }).length;
+  Logger.log('Transport confirmed: %s | TBD: %s', finalRows.length - tbdCount, tbdCount);
+
+  var url = buildDispersalSheet_(finalRows, applied.teacherRuleUsed, ctData.teacherCt, ctData.teacherTeaches, dateLabel, ctData.teacherOrder, zoneMap, busMap, assessmentRoom, grade, sectionDefs, dlLabel);
+  Logger.log('Saved to: %s', url);
+  return url;
+}

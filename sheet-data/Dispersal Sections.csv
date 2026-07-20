@@ -1,0 +1,11 @@
+Section Key,Label,Color,Order,Detail
+Personal:ABCDEF,🏠 Personal Transport — Zone ABCDEF,833C00,1,Escort collects personal students from ABCDEF-zone classrooms
+Personal:Lab,🏠 Personal Transport — DL Lab / Digital Literacy,BF8F00,2,Escort collects DL Lab students
+Personal:GHI,🏠 Personal Transport — Zone GHI,375623,3,Escort collects personal students from GHI-zone classrooms
+MP 1st Floor,🚌 MP Building — 1st Floor,2F5496,4,"Drop rooms: M-103 to M-118, MP-101 | Escort walks to MP 1st Floor"
+MP 2nd Floor,🚌 MP Building — 2nd Floor,2F5496,5,Drop rooms: M-240 to M-244 | Escort walks to MP 2nd Floor
+JP,🚌 JP Building,1F3864,6,Drop rooms: J-002 to J-104 | Escort walks to JP Ground Floor
+SP Block,🚌 SP Building,375623,7,Drop rooms: S-104 to S-122 | Escort walks to SP Block
+Admin Block,🚌 Admin Block,7B7B7B,8,Drop rooms: Admin / Theater Rm | Escort walks to Admin Block
+Cabs,🚐 School Cabs — All Zones,7B3F00,9,Students collected to Amphitheatre / Admin cab area
+TBD,⚠️ TBD — Transport not yet confirmed,C00000,10,
