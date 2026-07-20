@@ -1,7 +1,20 @@
 /**
- * Cell styling helpers for BuildSheet.gs.
- * Mirrors scripts/styles.py, adapted to Sheets' Range API (RGB only, no alpha;
- * pixel-based column widths and row heights instead of Excel's units).
+ * Batched sheet writer for BuildSheet.gs.
+ *
+ * Writing one Range property (value, font size, weight, color, background,
+ * alignment, border, ...) per cell via individual Apps Script calls is slow
+ * at scale — ~10 calls per cell, so ~30,000+ calls for a 100-student run
+ * across all 4 sheets. SheetBuilder instead accumulates everything into
+ * in-memory arrays as the sheet is built (same call pattern as before:
+ * .cell() / .mergeRow() / .writeRow()) and applies it all in one flush() —
+ * about a dozen bulk Range calls per sheet regardless of student count, plus
+ * one merge() per merged region (title/section/group headers — a few dozen,
+ * not thousands) and one setRowHeights() per contiguous run of same-height
+ * rows.
+ *
+ * Properties that never vary per-cell in this project (font family, vertical
+ * alignment, wrap, border style) are applied once over the whole range
+ * instead of being tracked per-cell.
  */
 
 function hexColor_(argbOrRgb) {
@@ -29,43 +42,71 @@ function lighten_(hex, amount) {
   return '#' + toHex(mix(r)) + toHex(mix(g)) + toHex(mix(b));
 }
 
-function applyCellStyle_(range, opts) {
-  opts = opts || {};
-  range.setFontFamily('Arial');
-  range.setFontSize(opts.fontSize || 9);
-  range.setFontWeight(opts.bold ? 'bold' : 'normal');
-  range.setFontColor(opts.fontColor ? hexColor_(opts.fontColor) : '#000000');
-  if (opts.fill) range.setBackground(hexColor_(opts.fill));
-  range.setHorizontalAlignment(opts.align === 'left' ? 'left' : 'center');
-  range.setVerticalAlignment('middle');
-  range.setWrap(true);
-  range.setBorder(true, true, true, true, false, false, hexColor_('B8CCE4'), SpreadsheetApp.BorderStyle.SOLID);
+function SheetBuilder(sheet, numCols) {
+  this.sheet = sheet;
+  this.numCols = numCols;
+  this.maxRow = 0;
+  this.values = [];
+  this.fontSizes = [];
+  this.fontWeights = [];
+  this.fontColors = [];
+  this.backgrounds = [];
+  this.hAligns = [];
+  this.merges = [];
+  this.rowHeights = {};
 }
 
-function setCell_(sheet, r, c, value, opts) {
-  opts = opts || {};
-  var range = sheet.getRange(r, c);
-  range.setValue(value);
-  applyCellStyle_(range, opts);
-  if (opts.height) sheet.setRowHeight(r, ptToPx_(opts.height));
-  return range;
-}
+SheetBuilder.prototype.ensureRow_ = function (r) {
+  while (this.values.length < r) {
+    this.values.push(new Array(this.numCols).fill(''));
+    this.fontSizes.push(new Array(this.numCols).fill(9));
+    this.fontWeights.push(new Array(this.numCols).fill('normal'));
+    this.fontColors.push(new Array(this.numCols).fill('#000000'));
+    this.backgrounds.push(new Array(this.numCols).fill('#ffffff'));
+    this.hAligns.push(new Array(this.numCols).fill('center'));
+  }
+  if (r > this.maxRow) this.maxRow = r;
+};
 
-function mergeRow_(sheet, r, c1, c2, value, opts) {
+/** opts: {fontSize, bold, fontColor, fill, align ('left'|'center'), height (points)}. 1-indexed r/c. */
+SheetBuilder.prototype.cell = function (r, c, value, opts) {
   opts = opts || {};
-  var range = sheet.getRange(r, c1, 1, c2 - c1 + 1);
-  range.merge();
-  range.setValue(value);
-  applyCellStyle_(range, opts);
-  if (opts.height) sheet.setRowHeight(r, ptToPx_(opts.height));
-}
+  this.ensureRow_(r);
+  var ri = r - 1, ci = c - 1;
+  this.values[ri][ci] = value;
+  this.fontSizes[ri][ci] = opts.fontSize || 9;
+  this.fontWeights[ri][ci] = opts.bold ? 'bold' : 'normal';
+  this.fontColors[ri][ci] = opts.fontColor ? hexColor_(opts.fontColor) : '#000000';
+  if (opts.fill) this.backgrounds[ri][ci] = hexColor_(opts.fill);
+  this.hAligns[ri][ci] = opts.align === 'left' ? 'left' : 'center';
+  if (opts.height) this.rowHeights[r] = ptToPx_(opts.height);
+  return this;
+};
 
-/** Writes one data row of plain (unmerged) cells; centerCols is a 1-indexed column list. */
-function writeRow_(sheet, r, vals, bgHex, centerCols) {
+/** Reserves a blank spacer row with just a height, no content (e.g. an 8pt gap between sections). */
+SheetBuilder.prototype.setRowHeight = function (r, heightPt) {
+  this.ensureRow_(r);
+  this.rowHeights[r] = ptToPx_(heightPt);
+  return this;
+};
+
+SheetBuilder.prototype.mergeRow = function (r, c1, c2, value, opts) {
+  opts = opts || {};
+  this.cell(r, c1, value, opts);
+  this.merges.push({ r: r, c1: c1, c2: c2 });
+  if (opts.fill) {
+    var ri = r - 1, bg = hexColor_(opts.fill);
+    for (var c = c1; c <= c2; c++) this.backgrounds[ri][c - 1] = bg;
+  }
+  return this;
+};
+
+/** One data row of plain (unmerged) cells; centerCols is a 1-indexed column list. */
+SheetBuilder.prototype.writeRow = function (r, vals, bgHex, centerCols) {
   for (var c = 0; c < vals.length; c++) {
     var col = c + 1;
     var isCenter = centerCols.indexOf(col) !== -1;
-    setCell_(sheet, r, col, vals[c], {
+    this.cell(r, col, vals[c], {
       fontSize: 9,
       bold: (col === 2),
       align: isCenter ? 'center' : 'left',
@@ -73,4 +114,42 @@ function writeRow_(sheet, r, vals, bgHex, centerCols) {
       height: 15,
     });
   }
-}
+  return this;
+};
+
+/** Applies everything in bulk and freezes the given number of rows (if provided). */
+SheetBuilder.prototype.flush = function (frozenRows) {
+  var sheet = this.sheet;
+  if (this.maxRow === 0) return;
+
+  var range = sheet.getRange(1, 1, this.maxRow, this.numCols);
+  range.setValues(this.values);
+  range.setFontFamily('Arial');
+  range.setFontSizes(this.fontSizes);
+  range.setFontWeights(this.fontWeights);
+  range.setFontColors(this.fontColors);
+  range.setBackgrounds(this.backgrounds);
+  range.setHorizontalAlignments(this.hAligns);
+  range.setVerticalAlignment('middle');
+  range.setWrap(true);
+  range.setBorder(true, true, true, true, true, true, hexColor_('B8CCE4'), SpreadsheetApp.BorderStyle.SOLID);
+
+  this.merges.forEach(function (m) {
+    sheet.getRange(m.r, m.c1, 1, m.c2 - m.c1 + 1).merge();
+  });
+
+  var rowNums = Object.keys(this.rowHeights).map(Number).sort(function (a, b) { return a - b; });
+  var i = 0;
+  while (i < rowNums.length) {
+    var startRow = rowNums[i];
+    var h = this.rowHeights[startRow];
+    var count = 1;
+    while (i + count < rowNums.length && rowNums[i + count] === startRow + count && this.rowHeights[rowNums[i + count]] === h) {
+      count++;
+    }
+    sheet.setRowHeights(startRow, count, h);
+    i += count;
+  }
+
+  if (frozenRows !== undefined) sheet.setFrozenRows(frozenRows);
+};

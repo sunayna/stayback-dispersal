@@ -11,6 +11,11 @@
  * gets rendered, under an "Unmapped section" warning block, rather than
  * silently disappearing.
  *
+ * Each sheet is written via a SheetBuilder (see Styles.gs) — content is
+ * accumulated in memory and applied in ~10 bulk calls per sheet at the end,
+ * instead of ~10 separate Apps Script calls per cell (the difference between
+ * a few hundred calls and tens of thousands at 100 students).
+ *
  * Note: unlike the original generate_dispersal.py, the header rows in the
  * "Rules Reference" sheet (sections B/C/D) are written on a single row each —
  * the original script had a bug where the row counter advanced once per
@@ -73,15 +78,16 @@ function buildDispersalSheet_(rows, teacherRuleUsed, teacherCt, teacherTeaches, 
 function buildEscortsSheet_(ws, rows, titleDate, gradeLabel, sectionDefs) {
   var NC = 10;
   [5, 24, 7, 18, 22, 14, 12, 16, 11, 22].forEach(function (w, i) { ws.setColumnWidth(i + 1, excelColToPx_(w)); });
+  var sb = new SheetBuilder(ws, NC);
 
   var cur = 1;
-  mergeRow_(ws, cur, 1, NC, gradeLabel.toUpperCase() + ' — STAYBACK DISPERSAL PLAN  |  ' + titleDate,
+  sb.mergeRow(cur, 1, NC, gradeLabel.toUpperCase() + ' — STAYBACK DISPERSAL PLAN  |  ' + titleDate,
     { bold: true, fontSize: 11, fontColor: 'FFFFFF', fill: '1F3864', height: 20 }); cur++;
-  mergeRow_(ws, cur, 1, NC, 'Escort collects students from stayback classroom → walks to bus rooms.',
+  sb.mergeRow(cur, 1, NC, 'Escort collects students from stayback classroom → walks to bus rooms.',
     { fontSize: 8.5, align: 'left', fill: 'EAF3FB', height: 22 }); cur++;
 
   ['#', 'Student Name', 'Class', 'Subject', 'Stayback Teacher', 'Transport', 'Drop Room', 'Building / Floor', 'S/B Class', 'Notes']
-    .forEach(function (h, idx) { setCell_(ws, cur, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 26 }); });
+    .forEach(function (h, idx) { sb.cell(cur, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 26 }); });
   cur++;
   var headerRowEnd = cur; // first data row
 
@@ -104,11 +110,11 @@ function buildEscortsSheet_(ws, rows, titleDate, gradeLabel, sectionDefs) {
     var secRows = rows.filter(function (r) { return r.section === sec.key; });
     if (!secRows.length) return;
     var n = secRows.length;
-    if (cur > headerRowEnd) { ws.setRowHeight(cur, ptToPx_(8)); cur++; }
-    mergeRow_(ws, cur, 1, NC, sec.label + '  ·  ' + n + ' student' + (n !== 1 ? 's' : ''),
+    if (cur > headerRowEnd) { sb.setRowHeight(cur, 8); cur++; }
+    sb.mergeRow(cur, 1, NC, sec.label + '  ·  ' + n + ' student' + (n !== 1 ? 's' : ''),
       { bold: true, fontSize: 10, fontColor: 'FFFFFF', fill: sec.color, align: 'left', height: 22 }); cur++;
     if (sec.detail) {
-      mergeRow_(ws, cur, 1, NC, '   ' + sec.detail, { fontSize: 8.5, fontColor: '555555', align: 'left', fill: 'F8F8F8', height: 14 }); cur++;
+      sb.mergeRow(cur, 1, NC, '   ' + sec.detail, { fontSize: 8.5, fontColor: '555555', align: 'left', fill: 'F8F8F8', height: 14 }); cur++;
     }
 
     // Sub-group by whatever zones actually appear in this section — no fixed
@@ -119,32 +125,33 @@ function buildEscortsSheet_(ws, rows, titleDate, gradeLabel, sectionDefs) {
       var sub = secRows.filter(function (r) { return r.zone === zoneName; })
         .sort(function (a, b) { return a.sbOrd - b.sbOrd || a.transport.localeCompare(b.transport) || a.name.localeCompare(b.name); });
       var nz = sub.length;
-      mergeRow_(ws, cur, 1, NC, '      Zone ' + zoneName + '  ·  ' + nz + ' student' + (nz !== 1 ? 's' : ''),
+      sb.mergeRow(cur, 1, NC, '      Zone ' + zoneName + '  ·  ' + nz + ' student' + (nz !== 1 ? 's' : ''),
         { bold: true, fontSize: 9, fontColor: '1F3864', align: 'left', fill: subColor, height: 16 }); cur++;
       sub.forEach(function (s) {
         var bg = (gnum % 2 === 0) ? 'F2F8FF' : 'FFFFFF';
-        writeRow_(ws, cur, [gnum, s.name, s.cls, s.subject, s.teacher, s.transport, s.dropRoom, s.building, s.sbClass, s.notes], bg, [1, 3, 6, 7, 8, 9]);
+        sb.writeRow(cur, [gnum, s.name, s.cls, s.subject, s.teacher, s.transport, s.dropRoom, s.building, s.sbClass, s.notes], bg, [1, 3, 6, 7, 8, 9]);
         cur++; gnum++;
       });
     });
   });
 
-  ws.setFrozenRows(headerRowEnd - 1);
+  sb.flush(headerRowEnd - 1);
 }
 
 // ── Sheet 2: Stayback Teachers ────────────────────────────────────────────
 function buildTeachersSheet_(ws, rows, teacherRuleUsed, titleDate, teacherOrder, gradeLabel) {
   var NC2 = 9;
   [5, 24, 7, 9, 11, 18, 14, 12, 18].forEach(function (w, i) { ws.setColumnWidth(i + 1, excelColToPx_(w)); });
+  var sb = new SheetBuilder(ws, NC2);
 
   var cur = 1;
-  mergeRow_(ws, cur, 1, NC2, gradeLabel.toUpperCase() + ' — STAYBACK TEACHERS VIEW  |  ' + titleDate,
+  sb.mergeRow(cur, 1, NC2, gradeLabel.toUpperCase() + ' — STAYBACK TEACHERS VIEW  |  ' + titleDate,
     { bold: true, fontSize: 11, fontColor: 'FFFFFF', fill: '1F3864', height: 20 }); cur++;
-  mergeRow_(ws, cur, 1, NC2, 'Stayback teacher runs the session. The escort collects bus students from the stayback classroom.',
+  sb.mergeRow(cur, 1, NC2, 'Stayback teacher runs the session. The escort collects bus students from the stayback classroom.',
     { fontSize: 8.5, align: 'left', fill: 'EAF3FB', height: 22 }); cur++;
 
   ['#', 'Student Name', 'Class', 'Zone', 'S/B Class', 'Subject', 'Transport', 'Drop Room', 'Dispersal Escort']
-    .forEach(function (h, idx) { setCell_(ws, cur, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 26 }); });
+    .forEach(function (h, idx) { sb.cell(cur, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 26 }); });
   cur++;
   var headerRowEnd = cur;
 
@@ -161,15 +168,15 @@ function buildTeachersSheet_(ws, rows, teacherRuleUsed, titleDate, teacherOrder,
     var subjs = uniqueSorted_(tRows.map(function (r) { return r.subject; })).join(', ');
     var n = tRows.length;
     var rule = teacherRuleUsed[label] || '';
-    if (cur > headerRowEnd) { ws.setRowHeight(cur, ptToPx_(6)); cur++; }
-    mergeRow_(ws, cur, 1, NC2, label + '  ·  Class ' + sbs + '  ·  ' + subjs + '  ·  Zone ' + zones + '  ·  ' + n + ' student' + (n !== 1 ? 's' : ''),
+    if (cur > headerRowEnd) { sb.setRowHeight(cur, 6); cur++; }
+    sb.mergeRow(cur, 1, NC2, label + '  ·  Class ' + sbs + '  ·  ' + subjs + '  ·  Zone ' + zones + '  ·  ' + n + ' student' + (n !== 1 ? 's' : ''),
       { bold: true, fontSize: 9.5, fontColor: '1F3864', align: 'left', fill: 'D6E4FF', height: 17 }); cur++;
     if (rule) {
-      mergeRow_(ws, cur, 1, NC2, '   Room rule: ' + rule, { fontSize: 8, fontColor: '444444', align: 'left', fill: 'ECF0FB', height: 13 }); cur++;
+      sb.mergeRow(cur, 1, NC2, '   Room rule: ' + rule, { fontSize: 8, fontColor: '444444', align: 'left', fill: 'ECF0FB', height: 13 }); cur++;
     }
     tRows.forEach(function (s) {
       var bg = (gnum2 % 2 === 0) ? 'F2F8FF' : 'FFFFFF';
-      writeRow_(ws, cur, [gnum2, s.name, s.cls, s.zone, s.sbClass, s.subject, s.transport, s.dropRoom, s.escort], bg, [1, 3, 4, 5, 7, 8, 9]);
+      sb.writeRow(cur, [gnum2, s.name, s.cls, s.zone, s.sbClass, s.subject, s.transport, s.dropRoom, s.escort], bg, [1, 3, 4, 5, 7, 8, 9]);
       cur++; gnum2++;
     });
   }
@@ -180,43 +187,45 @@ function buildTeachersSheet_(ws, rows, teacherRuleUsed, titleDate, teacherOrder,
   // Assessment students have no stayback teacher (invigilator left blank) — group separately.
   writeGroup_('Assessment (no stayback teacher)', rows.filter(function (r) { return !r.teacher; }));
 
-  ws.setFrozenRows(headerRowEnd - 1);
+  sb.flush(headerRowEnd - 1);
 }
 
 // ── Sheet 3: Master List ──────────────────────────────────────────────────
 function buildMasterSheet_(ws, rows, titleDate, gradeLabel) {
   var NC3 = 12;
   [5, 24, 7, 9, 11, 18, 22, 14, 12, 16, 16, 26].forEach(function (w, i) { ws.setColumnWidth(i + 1, excelColToPx_(w)); });
+  var sb = new SheetBuilder(ws, NC3);
 
   var cur = 1;
-  mergeRow_(ws, cur, 1, NC3, gradeLabel.toUpperCase() + ' STAYBACK — MASTER LIST  |  ' + titleDate,
+  sb.mergeRow(cur, 1, NC3, gradeLabel.toUpperCase() + ' STAYBACK — MASTER LIST  |  ' + titleDate,
     { bold: true, fontSize: 11, fontColor: 'FFFFFF', fill: '1F3864', height: 20 }); cur++;
 
   ['#', 'Student Name', 'Class', 'Zone', 'S/B Class', 'Subject', 'Stayback Teacher', 'Transport', 'Drop Room', 'Building / Floor', 'Dispersal Escort', 'Notes']
-    .forEach(function (h, idx) { setCell_(ws, cur, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 26 }); });
+    .forEach(function (h, idx) { sb.cell(cur, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 26 }); });
   var headerRow = cur;
   cur++;
 
   rows.forEach(function (s, idx) {
     var bg = (idx % 2 === 1) ? 'F2F8FF' : 'FFFFFF';
-    writeRow_(ws, cur, [idx + 1, s.name, s.cls, s.zone, s.sbClass, s.subject, s.masterListTeacher, s.transport, s.dropRoom, s.building, s.escort, s.notes], bg, [1, 3, 4, 5, 8, 9, 10, 11]);
+    sb.writeRow(cur, [idx + 1, s.name, s.cls, s.zone, s.sbClass, s.subject, s.masterListTeacher, s.transport, s.dropRoom, s.building, s.escort, s.notes], bg, [1, 3, 4, 5, 8, 9, 10, 11]);
     cur++;
   });
 
-  ws.setFrozenRows(headerRow);
+  sb.flush(headerRow);
 }
 
 // ── Sheet 4: Rules Reference ──────────────────────────────────────────────
 function buildRulesSheet_(ws, rows, teacherRuleUsed, teacherCt, teacherTeaches, zoneMap, busMap, assessmentRoom, gradeLabel, dlLabel) {
   [22, 22, 22, 22, 22, 30].forEach(function (w, i) { ws.setColumnWidth(i + 1, excelColToPx_(w)); });
+  var sb = new SheetBuilder(ws, 6);
   var r4 = 1;
 
-  mergeRow_(ws, r4, 1, 6, gradeLabel.toUpperCase() + ' STAYBACK — RULES REFERENCE', { bold: true, fontSize: 12, fontColor: 'FFFFFF', fill: '1F3864', height: 22 }); r4++;
-  mergeRow_(ws, r4, 1, 6, 'Rules applied automatically each week. Update the Teachers tab / Tuesday Sheet to reflect any school changes.',
+  sb.mergeRow(r4, 1, 6, gradeLabel.toUpperCase() + ' STAYBACK — RULES REFERENCE', { bold: true, fontSize: 12, fontColor: 'FFFFFF', fill: '1F3864', height: 22 }); r4++;
+  sb.mergeRow(r4, 1, 6, 'Rules applied automatically each week. Update the Teachers tab / Tuesday Sheet to reflect any school changes.',
     { fontSize: 9, align: 'left', fill: 'EAF3FB', height: 16 }); r4++;
 
   r4++;
-  mergeRow_(ws, r4, 1, 6, 'A.  ROOM ASSIGNMENT RULES', { bold: true, fontSize: 10, align: 'left', fontColor: 'FFFFFF', fill: '1F3864', height: 18 }); r4++;
+  sb.mergeRow(r4, 1, 6, 'A.  ROOM ASSIGNMENT RULES', { bold: true, fontSize: 10, align: 'left', fontColor: 'FFFFFF', fill: '1F3864', height: 18 }); r4++;
   [
     ['Rule 1 — Assessment Override', 'Any student with Assessment = Yes → ' + assessmentRoom + ', no invigilator assigned.'],
     ['Rule 2 — ' + dlLabel, dlLabel + ' stayback students → ' + dlLabel + '. Teacher and room unchanged.'],
@@ -224,15 +233,15 @@ function buildRulesSheet_(ws, rows, teacherRuleUsed, teacherCt, teacherTeaches, 
     ['Rule 4 — Most-Students', 'If no CT overlap: the class from which the most students are staying back becomes the room.'],
     ['Rule 5 — Tiebreak', 'Equal counts → earlier class (by Teachers-tab column order) wins.'],
   ].forEach(function (pair) {
-    setCell_(ws, r4, 1, pair[0], { bold: true, align: 'left', fill: 'D6E4FF', height: 15 });
-    mergeRow_(ws, r4, 2, 6, pair[1], { align: 'left', fill: 'F2F8FF', height: 15 });
+    sb.cell(r4, 1, pair[0], { bold: true, align: 'left', fill: 'D6E4FF', height: 15 });
+    sb.mergeRow(r4, 2, 6, pair[1], { align: 'left', fill: 'F2F8FF', height: 15 });
     r4++;
   });
 
   r4++;
-  mergeRow_(ws, r4, 1, 6, 'B.  TEACHER → CT CLASS → ASSIGNED ROOM THIS WEEK', { bold: true, fontSize: 10, align: 'left', fontColor: 'FFFFFF', fill: '2F5496', height: 18 }); r4++;
+  sb.mergeRow(r4, 1, 6, 'B.  TEACHER → CT CLASS → ASSIGNED ROOM THIS WEEK', { bold: true, fontSize: 10, align: 'left', fontColor: 'FFFFFF', fill: '2F5496', height: 18 }); r4++;
   ['Teacher', 'CT Class(es)', 'Classes Teaching', 'Students This Week', 'Assigned Room', 'Rule Applied']
-    .forEach(function (h, idx) { setCell_(ws, r4, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 20 }); });
+    .forEach(function (h, idx) { sb.cell(r4, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 20 }); });
   r4++;
   var allTeachers = uniqueSorted_(rows.map(function (r) { return r.teacher; }).filter(function (t) { return t; }));
   allTeachers.forEach(function (tchr) {
@@ -244,27 +253,27 @@ function buildRulesSheet_(ws, rows, teacherRuleUsed, teacherCt, teacherTeaches, 
     var rule = teacherRuleUsed[tchr] || ('Assessment override / ' + dlLabel);
     var bg = (r4 % 2 === 0) ? 'F2F8FF' : 'FFFFFF';
     [tchr, ctCls, teaches, clsStr, room, rule].forEach(function (v, ci) {
-      setCell_(ws, r4, ci + 1, v, { bold: ci === 0, align: 'left', fill: bg, height: 15 });
+      sb.cell(r4, ci + 1, v, { bold: ci === 0, align: 'left', fill: bg, height: 15 });
     });
     r4++;
   });
 
   r4++;
-  mergeRow_(ws, r4, 1, 6, 'C.  ZONE ASSIGNMENT', { bold: true, fontSize: 10, align: 'left', fontColor: 'FFFFFF', fill: '1F3864', height: 18 }); r4++;
-  ['Class', 'Zone', 'Personal Group'].forEach(function (h, idx) { setCell_(ws, r4, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 20 }); });
+  sb.mergeRow(r4, 1, 6, 'C.  ZONE ASSIGNMENT', { bold: true, fontSize: 10, align: 'left', fontColor: 'FFFFFF', fill: '1F3864', height: 18 }); r4++;
+  ['Class', 'Zone', 'Personal Group'].forEach(function (h, idx) { sb.cell(r4, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 20 }); });
   r4++;
   Object.keys(zoneMap).forEach(function (key, i) {
     var entry = zoneMap[key];
     var bg = (i % 2 === 0) ? 'F2F8FF' : 'FFFFFF';
     [entry.label, entry.zone, entry.personalGroup].forEach(function (v, ci) {
-      setCell_(ws, r4, ci + 1, v, { align: ci === 0 ? 'center' : 'left', fill: bg, height: 15 });
+      sb.cell(r4, ci + 1, v, { align: ci === 0 ? 'center' : 'left', fill: bg, height: 15 });
     });
     r4++;
   });
 
   r4++;
-  mergeRow_(ws, r4, 1, 6, 'D.  BUS → DROP ROOM → ESCORT', { bold: true, fontSize: 10, align: 'left', fontColor: 'FFFFFF', fill: '2F5496', height: 18 }); r4++;
-  ['Bus', 'Drop Room', 'Building / Floor', 'Escort'].forEach(function (h, idx) { setCell_(ws, r4, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 20 }); });
+  sb.mergeRow(r4, 1, 6, 'D.  BUS → DROP ROOM → ESCORT', { bold: true, fontSize: 10, align: 'left', fontColor: 'FFFFFF', fill: '2F5496', height: 18 }); r4++;
+  ['Bus', 'Drop Room', 'Building / Floor', 'Escort'].forEach(function (h, idx) { sb.cell(r4, idx + 1, h, { bold: true, fontColor: 'FFFFFF', fill: '2F5496', height: 20 }); });
   r4++;
   var busEntries = Object.keys(busMap).map(function (bus) { return [bus, busMap[bus]]; });
   busEntries.sort(function (a, b) {
@@ -277,7 +286,7 @@ function buildRulesSheet_(ws, rows, teacherRuleUsed, teacherCt, teacherTeaches, 
     var bus = entry[0], info = entry[1];
     var bg = (r4 % 2 === 0) ? 'F2F8FF' : 'FFFFFF';
     [bus, info[0], info[1], info[2]].forEach(function (v, ci) {
-      setCell_(ws, r4, ci + 1, v, { align: (ci === 0 || ci === 2 || ci === 3) ? 'center' : 'left', fill: bg, height: 15 });
+      sb.cell(r4, ci + 1, v, { align: (ci === 0 || ci === 2 || ci === 3) ? 'center' : 'left', fill: bg, height: 15 });
     });
     r4++;
   });
@@ -289,10 +298,10 @@ function buildRulesSheet_(ws, rows, teacherRuleUsed, teacherCt, teacherTeaches, 
   ].forEach(function (vals) {
     var bg = (r4 % 2 === 0) ? 'F2F8FF' : 'FFFFFF';
     vals.forEach(function (v, ci) {
-      setCell_(ws, r4, ci + 1, v, { align: (ci === 0 || ci === 2 || ci === 3) ? 'center' : 'left', fill: bg, height: 15 });
+      sb.cell(r4, ci + 1, v, { align: (ci === 0 || ci === 2 || ci === 3) ? 'center' : 'left', fill: bg, height: 15 });
     });
     r4++;
   });
 
-  ws.setFrozenRows(1);
+  sb.flush(1);
 }
