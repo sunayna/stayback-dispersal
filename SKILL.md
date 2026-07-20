@@ -67,6 +67,7 @@ required ones — a clear error tells you which are missing.
 | `Date` | `21st July 2026` | Which date section to generate; read directly, no prompt |
 | `Grade` | `Grade 7` | Both the output title text and the tab name to read within the Tuesday Sheet |
 | `Tuesday Sheet` | full URL or bare ID | The external weekly-schedule spreadsheet; full URLs are auto-extracted to just the ID |
+| `Output Folder` | full URL or bare ID | Drive folder generated dispersal Sheets are saved into; same auto-extraction |
 | `Teachers Tab Name` | `Grade 7 Teachers` | Tab (in this control Sheet) with the Subject×Class grid + Class Teacher rows |
 | `Assessment Room` | `Third Lang Room` | Room assessment students go to |
 | `DL Lab Label` | `DL Lab` | Canonical display name for DL-Lab-equivalent stayback |

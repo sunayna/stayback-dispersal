@@ -8,8 +8,6 @@
  * separate Google Sheet into a tab here — see loadCtData_() below.
  */
 
-var OUTPUT_FOLDER_ID = '1GonK5II3ET-upc_-MGJnQZweV2v6i2sZ';
-
 function cellAt_(data, r, c) {
   if (r >= data.length || c >= data[r].length) return '';
   var v = data[r][c];

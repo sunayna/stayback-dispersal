@@ -1,8 +1,9 @@
 /**
  * Stage 4 — Build the output Google Sheet
- * If a Sheet named "Stayback_dispersal_<date>" already exists in
- * OUTPUT_FOLDER_ID, its 4 tabs are cleared and rebuilt in place (keeping the
- * same shareable link/file). Otherwise a new Sheet is created there.
+ * If a Sheet named "Stayback_dispersal_<date>" already exists in the
+ * configured output folder (Settings -> "Output Folder"), its 4 tabs are
+ * cleared and rebuilt in place (keeping the same shareable link/file).
+ * Otherwise a new Sheet is created there.
  * Mirrors scripts/04_build_workbook.py.
  *
  * Sheet-1 grouping is entirely driven by the "Dispersal Sections" tab (see
@@ -22,9 +23,9 @@
  * header *column*, scattering each table's header across several rows.
  */
 
-/** Looks for an existing output Sheet with this name in OUTPUT_FOLDER_ID. */
-function findExistingOutputSheet_(fileName) {
-  var folder = DriveApp.getFolderById(OUTPUT_FOLDER_ID);
+/** Looks for an existing output Sheet with this name in the given Drive folder. */
+function findExistingOutputSheet_(fileName, outputFolderId) {
+  var folder = DriveApp.getFolderById(outputFolderId);
   var files = folder.getFilesByName(fileName);
   if (files.hasNext()) {
     return SpreadsheetApp.openById(files.next().getId());
@@ -32,11 +33,11 @@ function findExistingOutputSheet_(fileName) {
   return null;
 }
 
-function buildDispersalSheet_(rows, teacherRuleUsed, teacherCt, teacherTeaches, dateLabel, teacherOrder, zoneMap, busMap, assessmentRoom, gradeLabel, sectionDefs, dlLabel) {
+function buildDispersalSheet_(rows, teacherRuleUsed, teacherCt, teacherTeaches, dateLabel, teacherOrder, zoneMap, busMap, assessmentRoom, gradeLabel, sectionDefs, dlLabel, outputFolderId) {
   var titleDate = dateLabel;
   var fileName = 'Stayback_dispersal_' + safeDate_(dateLabel);
 
-  var existing = findExistingOutputSheet_(fileName);
+  var existing = findExistingOutputSheet_(fileName, outputFolderId);
   var ss;
   if (existing) {
     ss = existing;
@@ -67,7 +68,7 @@ function buildDispersalSheet_(rows, teacherRuleUsed, teacherCt, teacherTeaches, 
 
   if (!existing) {
     var file = DriveApp.getFileById(ss.getId());
-    var folder = DriveApp.getFolderById(OUTPUT_FOLDER_ID);
+    var folder = DriveApp.getFolderById(outputFolderId);
     file.moveTo(folder);
   }
 

@@ -36,7 +36,8 @@ function generateDispersal(dateLabel) {
   var dlLabel = getSetting_(settings, 'DL Lab Label', null);
   var dlKeywordsRaw = getSetting_(settings, 'DL Lab Keywords', null);
   var grade = getSetting_(settings, 'Grade', null); // both the display label and the Tuesday Sheet tab name
-  var tuesdaySheetId = extractSheetId_(getSetting_(settings, 'Tuesday Sheet', null));
+  var tuesdaySheetId = extractDriveId_(getSetting_(settings, 'Tuesday Sheet', null));
+  var outputFolderId = extractDriveId_(getSetting_(settings, 'Output Folder', null));
   var excludeKeywordsRaw = getSetting_(settings, 'Exclude Comment Keywords', ''); // optional
 
   var missing = [];
@@ -46,6 +47,7 @@ function generateDispersal(dateLabel) {
   if (!dlKeywordsRaw) missing.push('DL Lab Keywords');
   if (!grade) missing.push('Grade');
   if (!tuesdaySheetId) missing.push('Tuesday Sheet');
+  if (!outputFolderId) missing.push('Output Folder');
   if (missing.length) {
     throw new Error('Add these rows to the Settings tab before running this: ' + missing.join(', '));
   }
@@ -68,7 +70,7 @@ function generateDispersal(dateLabel) {
   var tbdCount = finalRows.filter(function (r) { return r.transport === 'TBD'; }).length;
   Logger.log('Transport confirmed: %s | TBD: %s', finalRows.length - tbdCount, tbdCount);
 
-  var url = buildDispersalSheet_(finalRows, applied.teacherRuleUsed, ctData.teacherCt, ctData.teacherTeaches, dateLabel, ctData.teacherOrder, zoneMap, busMap, assessmentRoom, grade, sectionDefs, dlLabel);
+  var url = buildDispersalSheet_(finalRows, applied.teacherRuleUsed, ctData.teacherCt, ctData.teacherTeaches, dateLabel, ctData.teacherOrder, zoneMap, busMap, assessmentRoom, grade, sectionDefs, dlLabel, outputFolderId);
   Logger.log('Saved to: %s', url);
   return url;
 }

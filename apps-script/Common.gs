@@ -7,10 +7,10 @@ function safeDate_(dateLabel) {
   return dateLabel.trim().replace(/[^\w]/g, '_').replace(/^_+|_+$/g, '');
 }
 
-/** Accepts either a bare Sheet ID or a full Google Sheets URL and returns just the ID. */
-function extractSheetId_(idOrUrl) {
+/** Accepts either a bare ID or a full Google Sheets/Drive-folder URL and returns just the ID. */
+function extractDriveId_(idOrUrl) {
   var s = String(idOrUrl || '').trim();
-  var m = /\/d\/([a-zA-Z0-9-_]+)/.exec(s);
+  var m = /\/(?:d|folders)\/([a-zA-Z0-9-_]+)/.exec(s);
   return m ? m[1] : s;
 }
 
