@@ -8,10 +8,27 @@
  * separate Google Sheet into a tab here — see loadCtData_() below.
  */
 
+/**
+ * Reads a cell as a trimmed string. If Sheets auto-converted the cell into a
+ * real Date object (easy to do by accident, e.g. typing "4 August 2026" into
+ * the Settings "Date" row), a plain String(v) produces JS's verbose native
+ * format ("Tue Aug 04 2026 00:00:00 GMT+0530 (India Standard Time)") — that
+ * leaked into filenames/titles/logs. Format Date cells as "D Month YYYY"
+ * instead, which parseDateLabel_ (DateLabels.gs) already understands.
+ */
 function cellAt_(data, r, c) {
   if (r >= data.length || c >= data[r].length) return '';
   var v = data[r][c];
-  return (v === null || v === undefined) ? '' : String(v).trim();
+  if (v === null || v === undefined) return '';
+  if (v instanceof Date) return formatCellDate_(v);
+  return String(v).trim();
+}
+
+var MONTH_NAMES_FULL_ = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
+
+function formatCellDate_(d) {
+  return d.getDate() + ' ' + MONTH_NAMES_FULL_[d.getMonth()] + ' ' + d.getFullYear();
 }
 
 /**
