@@ -22,10 +22,33 @@ function runGenerateDispersal() {
 
   try {
     var url = generateDispersal(dateLabel);
-    ui.alert('Done', 'Dispersal plan generated for ' + dateLabel + ':\n' + url, ui.ButtonSet.OK);
+    showOpenLinkDialog_(url, dateLabel);
   } catch (e) {
     ui.alert('Error', e.message, ui.ButtonSet.OK);
   }
+}
+
+/**
+ * Tries to auto-open the generated Sheet in a new tab; browsers often block
+ * a popup that isn't a direct result of a click, so this also shows a real
+ * clickable link as a fallback rather than failing silently. Self-closes if
+ * the auto-open succeeds.
+ */
+function showOpenLinkDialog_(url, dateLabel) {
+  var html = HtmlService.createHtmlOutput(
+    '<div style="font-family:Arial,sans-serif;text-align:center;padding:20px;">' +
+    '<p style="margin:0 0 14px;">Dispersal plan generated for <b>' + dateLabel + '</b>.</p>' +
+    '<p style="margin:0 0 10px;"><a href="' + url + '" target="_blank" ' +
+    'style="display:inline-block;padding:10px 22px;background:#2F5496;color:#fff;' +
+    'text-decoration:none;border-radius:4px;font-weight:bold;">Open Dispersal Sheet</a></p>' +
+    '<p style="margin:0;color:#666;font-size:12px;">Opens automatically — click above if it didn\'t.</p>' +
+    '</div>' +
+    '<script>' +
+    'var w = window.open(' + JSON.stringify(url) + ', "_blank");' +
+    'if (w) { setTimeout(function () { google.script.host.close(); }, 300); }' +
+    '</script>'
+  ).setWidth(360).setHeight(170);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Dispersal Plan Ready');
 }
 
 /** Callable directly from the script editor too, e.g. for testing without the menu. */
