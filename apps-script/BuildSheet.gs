@@ -111,8 +111,11 @@ function buildEscortsSheet_(ws, rows, titleDate, gradeLabel, sectionDefs) {
     var secRows = rows.filter(function (r) { return r.section === sec.key; });
     if (!secRows.length) return;
     var n = secRows.length;
+    // Normally one escort per section, but shown as a joined list if a
+    // section's rows ever span more than one resolved escort name.
+    var escortNames = uniqueSorted_(secRows.map(function (r) { return r.escort; })).join(' / ');
     if (cur > headerRowEnd) { sb.setRowHeight(cur, 8); cur++; }
-    sb.mergeRow(cur, 1, NC, sec.label + '  ·  ' + n + ' student' + (n !== 1 ? 's' : ''),
+    sb.mergeRow(cur, 1, NC, sec.label + '  ·  ' + n + ' student' + (n !== 1 ? 's' : '') + '  ·  Escort: ' + escortNames,
       { bold: true, fontSize: 10, fontColor: 'FFFFFF', fill: sec.color, align: 'left', height: 22 }); cur++;
     if (sec.detail) {
       sb.mergeRow(cur, 1, NC, '   ' + sec.detail, { fontSize: 8.5, fontColor: '555555', align: 'left', fill: 'F8F8F8', height: 14 }); cur++;
