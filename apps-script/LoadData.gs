@@ -49,10 +49,14 @@ function formatCellDate_(d) {
  *
  * Returns:
  *   teacherCt      - teacher -> [CT classes], drives the CT-preference rule
+ *                    and escort-assignment rule 3
  *   teacherTeaches - teacher -> [classes taught], informational only
+ *   subjectTeachers - subject label -> [teachers who teach it, any class],
+ *                    drives escort-assignment rule 2 (see AssignEscorts.gs)
  *   teacherOrder   - display order for the "Stayback Teachers" sheet: walk
  *                    the class columns left to right, CT1 row then CT2 row,
- *                    first occurrence wins
+ *                    first occurrence wins; also the rule-4 escort fallback
+ *                    order
  *   classOrder     - the class codes in column order, e.g. ["7A",...,"7I"];
  *                    replaces the old hardcoded CLASS_ORDER everywhere else
  */
@@ -91,17 +95,20 @@ function loadCtData_(teachersTabName) {
     throw new Error('Could not find the "Class Teacher 1" row in "' + teachersTabName + '".');
   }
 
-  // Subject rows (everything between the header and Class Teacher 1) -> teacherTeaches
+  // Subject rows (everything between the header and Class Teacher 1) -> teacherTeaches + subjectTeachers
   var teacherTeaches = {};
+  var subjectTeachers = {}; // subject label -> [teachers who teach it, any class] — for escort rule 2
   for (var r = headerRowIdx + 1; r < ct1RowIdx; r++) {
     var subjLabel = cellAt_(data, r, 0);
     if (!subjLabel) continue;
+    var teachersForSubject = subjectTeachers[subjLabel] = subjectTeachers[subjLabel] || [];
     classCols.forEach(function (c) {
       var cls = colClass[c];
       var t = cellAt_(data, r, c);
       if (t && SKIP.indexOf(t.toLowerCase()) === -1) {
         teacherTeaches[t] = teacherTeaches[t] || [];
         if (teacherTeaches[t].indexOf(cls) === -1) teacherTeaches[t].push(cls);
+        if (teachersForSubject.indexOf(t) === -1) teachersForSubject.push(t);
       }
     });
   }
@@ -124,7 +131,7 @@ function loadCtData_(teachersTabName) {
     });
   });
 
-  return { teacherCt: teacherCt, teacherTeaches: teacherTeaches, teacherOrder: teacherOrder, classOrder: classOrder };
+  return { teacherCt: teacherCt, teacherTeaches: teacherTeaches, subjectTeachers: subjectTeachers, teacherOrder: teacherOrder, classOrder: classOrder };
 }
 
 /**

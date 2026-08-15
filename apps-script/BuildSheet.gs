@@ -221,6 +221,12 @@ function buildRulesSheet_(ws, rows, teacherRuleUsed, teacherCt, teacherTeaches, 
   var sb = new SheetBuilder(ws, 6);
   var r4 = 1;
 
+  // escortGroup (raw Bus Mapping label) -> resolved teacher name this run.
+  // Falls back to the raw label for any group with zero students today.
+  var escortNames = {};
+  rows.forEach(function (r) { escortNames[r.escortGroup] = r.escort; });
+  function escortNameFor_(rawLabel) { return escortNames[rawLabel] || rawLabel; }
+
   sb.mergeRow(r4, 1, 6, gradeLabel.toUpperCase() + ' STAYBACK — RULES REFERENCE', { bold: true, fontSize: 12, fontColor: 'FFFFFF', fill: '1F3864', height: 22 }); r4++;
   sb.mergeRow(r4, 1, 6, 'Rules applied automatically each week. Update the Teachers tab / Tuesday Sheet to reflect any school changes.',
     { fontSize: 9, align: 'left', fill: 'EAF3FB', height: 16 }); r4++;
@@ -286,16 +292,16 @@ function buildRulesSheet_(ws, rows, teacherRuleUsed, teacherCt, teacherTeaches, 
   busEntries.forEach(function (entry) {
     var bus = entry[0], info = entry[1];
     var bg = (r4 % 2 === 0) ? 'F2F8FF' : 'FFFFFF';
-    [bus, info[0], info[1], info[2]].forEach(function (v, ci) {
+    [bus, info[0], info[1], escortNameFor_(info[2])].forEach(function (v, ci) {
       sb.cell(r4, ci + 1, v, { align: (ci === 0 || ci === 2 || ci === 3) ? 'center' : 'left', fill: bg, height: 15 });
     });
     r4++;
   });
   var personalGroups = uniqueSorted_(Object.keys(zoneMap).map(function (k) { return zoneMap[k].personalGroup; }));
   [
-    ['Personal / Own', 'Own pickup', '—', personalGroups.map(function (g) { return g + ' Personal'; }).join(' or ')],
-    ['School Cab', 'Admin / Cab', 'Admin', 'School Cab'],
-    ['TBD', 'TBD', 'TBD', 'TBD'],
+    ['Personal / Own', 'Own pickup', '—', personalGroups.map(function (g) { return escortNameFor_(g + ' Personal'); }).join(' or ')],
+    ['School Cab', 'Admin / Cab', 'Admin', escortNameFor_('School Cab')],
+    ['TBD', 'TBD', 'TBD', escortNameFor_('TBD')],
   ].forEach(function (vals) {
     var bg = (r4 % 2 === 0) ? 'F2F8FF' : 'FFFFFF';
     vals.forEach(function (v, ci) {

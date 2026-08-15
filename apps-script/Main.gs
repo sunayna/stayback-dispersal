@@ -89,6 +89,7 @@ function generateDispersal(dateLabel) {
 
   var applied = applyRules_(rawRows, ctData.teacherCt, assessmentRoom, ctData.classOrder, dlKeywords, dlLabel);
   var finalRows = deriveLogistics_(applied.assignedRows, zoneMap, busMap, ctData.classOrder, dlLabel);
+  finalRows = assignEscorts_(finalRows, sectionDefs, ctData.subjectTeachers, ctData.teacherCt, ctData.teacherOrder);
 
   var tbdCount = finalRows.filter(function (r) { return r.transport === 'TBD'; }).length;
   Logger.log('Transport confirmed: %s | TBD: %s', finalRows.length - tbdCount, tbdCount);

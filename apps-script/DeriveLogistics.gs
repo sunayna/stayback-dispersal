@@ -1,7 +1,11 @@
 /**
  * Stage 3 — Derive logistics
- * Derives transport, zone, drop room, building, escort, and dispersal-sheet
- * section for each student from the Bus Mapping / Zone Mapping tabs.
+ * Derives transport, zone, drop room, building, and dispersal-sheet section
+ * for each student from the Bus Mapping / Zone Mapping tabs. `escortGroup`
+ * here is just the raw Bus Mapping label (e.g. "Escort A2") used to cluster
+ * students who share one escort — the actual teacher assigned to each
+ * cluster is filled in as `escort` by the next stage, AssignEscorts.gs,
+ * since that needs cross-student visibility this per-row stage doesn't have.
  * Mirrors scripts/03_derive_logistics.py.
  */
 
@@ -26,7 +30,7 @@ function deriveLogistics_(assignedRows, zoneMap, busMap, classOrder, dlLabel) {
     var row = {
       name: r.name, cls: r.cls, zone: zone, personalGroup: personalGroup, sbClass: r.sbClass,
       subject: r.subject, teacher: r.teacher, masterListTeacher: r.masterListTeacher, transport: bus,
-      dropRoom: info[0], building: info[1], escort: info[2],
+      dropRoom: info[0], building: info[1], escortGroup: info[2],
       notes: r.notes, assessment: r.assessment,
     };
     row.section = getSec_(row);
