@@ -205,7 +205,7 @@ function loadTuesdaySheetStudents_(dateLabel, aliases, classOrder, dlKeywords, d
       cls: normCls_(cls, sbc, classOrder),
       subject: subj,
       sbClassOrig: normSbc_(sbc, classOrder, dlKeywords, dlLabel),
-      assessment: asmt.toUpperCase() === 'YES',
+      assessment: /^y/i.test(asmt), // accepts "Y", "Yes", "YES", etc. — not an exact-match on the full word
       teacherOrig: normTeacher_(tchr, aliases),
       sd: sd, jd: jd,
     });
